@@ -5,7 +5,7 @@ Take a photo, let AI fill in the report, save it to your own database.
 ## Before the session
 1. Install Node.js 22 or newer: https://nodejs.org
 2. Create a free project at https://supabase.com (do this a day or two early).
-3. Get an AI key: the one your workshop host tells you to use, or a free Gemini key (https://aistudio.google.com/apikey).
+3. Create a free Gemini API key at https://aistudio.google.com/api-keys (sign in with Google, press **Create API key**, copy it).
 
 ## Set up
 Get the code, then go into the folder:
@@ -21,7 +21,8 @@ Get the code, then go into the folder:
 |---|---|
 | SUPABASE_URL | Supabase project: Connect button, "Project URL" |
 | SUPABASE_SECRET_KEY | Project Settings, API Keys, "Secret key" (starts with sb_secret_) |
-| AI_BASE_URL, AI_API_KEY, AI_MODEL | From your workshop host, or Gemini (see `env.example`) |
+| AI_API_KEY | The key from https://aistudio.google.com/api-keys |
+| AI_BASE_URL, AI_MODEL | Already filled in, leave as they are |
 
 ## Run
 Open a terminal in this folder:

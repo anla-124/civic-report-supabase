@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo sự cố</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 560px; margin: 24px auto; padding: 0 16px; color: #1c2430; }
+  label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  select, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; }
+  button { font: inherit; margin-top: 12px; padding: 10px 24px; }
+  img { max-width: 100%; border-radius: 8px; margin-top: 12px; }
+  article { border-top: 1px solid #ddd; padding: 12px 0; }
+  article img { width: 120px; }
+  #status { color: #7a4b00; white-space: pre-wrap; }
+</style>
+<h1>Báo cáo sự cố</h1>
+<input id="file" type="file" accept="image/*">
+<p id="status" role="status"></p>
+<form id="form" hidden>
+  <img id="preview" alt="Ảnh báo cáo">
+  <label for="issueType">Loại vấn đề</label>
+  <select id="issueType">
+    <option value="pothole">Ổ gà</option><option value="broken_light">Đèn hỏng</option>
+    <option value="traffic">Giao thông</option><option value="litter">Rác</option><option value="other">Khác</option>
+  </select>
+  <label for="severity">Mức độ</label>
+  <select id="severity"><option value="low">Thấp</option><option value="medium">Trung bình</option><option value="high">Cao</option></select>
+  <label for="description">Mô tả</label>
+  <textarea id="description" rows="3"></textarea>
+  <button id="send">Gửi</button>
+</form>
+<h2>Đã gửi</h2>
+<div id="list"></div>
+<script>
+  const $ = (id) => document.getElementById(id)
+  let photo = null
+  let latest = 0
+
+  async function api(url, body) {
+    const res = await fetch(url, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.error)
+    return data
+  }
+
+  // Shrink the photo so it is quick to send and small to store
+  async function shrink(file) {
+    const image = await createImageBitmap(file)
+    const scale = Math.min(1, 1024 / Math.max(image.width, image.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(image.width * scale)
+    canvas.height = Math.round(image.height * scale)
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height)
+    return canvas.toDataURL('image/jpeg', 0.8)
+  }
+
+  $('file').onchange = async () => {
+    const file = $('file').files[0]
+    if (!file) return
+    const mine = ++latest
+    $('form').hidden = true
+    try {
+      const picked = await shrink(file)
+      if (mine !== latest) return
+      photo = picked
+      $('preview').src = photo
+      $('form').hidden = false
+      $('send').disabled = true
+      $('description').value = ''
+      $('status').textContent = 'AI đang nhận diện...'
+      const result = await api('/api/analyze', { photo })
+      if (mine !== latest) return
+      for (const key of ['issueType', 'severity', 'description']) $(key).value = result[key]
+      $('status').textContent = 'Kiểm tra kết quả rồi bấm Gửi.'
+    } catch (error) {
+      if (mine !== latest) return
+      $('status').textContent = error.message
+    }
+    $('send').disabled = false
+  }
+
+  $('form').onsubmit = async (event) => {
+    event.preventDefault()
+    $('send').disabled = true
+    try {
+      await api('/api/reports', { photo, issueType: $('issueType').value, severity: $('severity').value, description: $('description').value })
+      $('form').hidden = true
+      $('file').value = ''
+      $('status').textContent = 'Đã gửi báo cáo!'
+      await load()
+    } catch (error) {
+      $('status').textContent = error.message
+      $('send').disabled = false
+    }
+  }
+
+  async function load() {
+    try {
+      const rows = await api('/api/reports')
+      $('list').replaceChildren(...rows.map((row) => {
+        const card = document.createElement('article')
+        const img = document.createElement('img')
+        img.src = row.photo
+        img.alt = ''
+        const text = document.createElement('p')
+        const name = (id, value) => [...$(id).options].find((o) => o.value === value)?.text || value
+        text.textContent = `${name('issueType', row.issue_type)} · ${name('severity', row.severity)} · ${row.description}`
+        card.append(img, text)
+        return card
+      }))
+    } catch (error) {
+      $('status').textContent = error.message
+    }
+  }
+  load()
+</script>
+</html>
